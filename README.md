@@ -49,6 +49,9 @@ To use locally:
 
 **Game analysis** (every game, all seasons):
 
+- **Play Totals** — made and missed layups and logged substitution plays for
+  each team and the whole game (each substitution play counts once, including
+  plays with multiple player changes)
 - **Game Flow** — scoring-margin "worm" chart with lead changes, ties, time
   with lead, points in paint / fast break / bench comparisons, and scoring runs
 - **Rotation** — per-player floor-time chart reconstructed from substitution

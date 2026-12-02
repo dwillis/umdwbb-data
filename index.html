@@ -191,6 +191,7 @@
                 <button class="tab-btn" onclick="showTab('rotation')">Rotation</button>
                 <button class="tab-btn" onclick="showTab('game-fouls')">Fouls</button>
                 <button class="tab-btn" onclick="showTab('plays')">Plays</button>
+                <button class="tab-btn" onclick="showTab('play-totals')">Play Totals</button>
                 <button class="tab-btn" onclick="showTab('stats')">Player Stats</button>
                 <button class="tab-btn" onclick="showTab('team-totals')">Team Stats</button>
             </div>
@@ -242,6 +243,11 @@
                     <button class="btn-secondary" onclick="clearPlaysFilter()">Clear</button>
                 </div>
                 <div id="plays-list" class="plays-list"></div>
+            </div>
+
+            <!-- Play Totals Tab -->
+            <div id="play-totals-tab" class="tab-content">
+                <div id="play-totals-list"></div>
             </div>
 
             <!-- Stats Tab -->

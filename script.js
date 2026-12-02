@@ -544,6 +544,7 @@ async function selectGame(gameId) {
     renderRotation();
     renderGameFouls();
     renderPlays();
+    renderPlayTotals();
     renderStats();
     renderTeamTotals();
 
@@ -1076,6 +1077,65 @@ function renderStats() {
                 `).join('')}
             </tbody>
         </table>
+    `;
+
+    enhanceTables(container);
+}
+
+// Full-game play totals stay independent of the Plays tab's filters.
+function renderPlayTotals() {
+    const container = document.getElementById('play-totals-list');
+    if (allPlays.length === 0) {
+        container.innerHTML = '<p>No play-by-play data available for this game.</p>';
+        return;
+    }
+
+    const game = currentGame();
+    const teams = [...new Set([
+        game?.visiting_team, game?.home_team, ...allPlays.map(play => play.team)
+    ].filter(Boolean))];
+    const totals = new Map(teams.map(team => [team, { made: 0, missed: 0, substitutions: 0 }]));
+    const combined = { made: 0, missed: 0, substitutions: 0 };
+
+    allPlays.forEach(play => {
+        let stat;
+        if (play.play_type === 'LAYUP' && play.play_action === 'GOOD') stat = 'made';
+        else if (play.play_type === 'LAYUP' && play.play_action === 'MISS') stat = 'missed';
+        else if (play.play_type === 'SUBS') stat = 'substitutions';
+        if (!stat) return;
+
+        combined[stat]++;
+        const team = totals.get(play.team);
+        if (team) team[stat]++;
+    });
+
+    container.innerHTML = `
+        <h3>Play Totals</h3>
+        <p class="section-note">Full-game counts from the play-by-play, unaffected by play filters.
+        Each logged substitution play counts once, even when multiple players change.</p>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr><th>Team</th><th>Made Layups</th><th>Missed Layups</th><th>Total Substitutions</th></tr>
+                </thead>
+                <tbody>
+                    ${teams.map(team => {
+                        const total = totals.get(team);
+                        return `<tr class="${team === 'Maryland' ? 'team-maryland' : ''}">
+                            <td><strong>${escapeHtml(team)}</strong></td>
+                            <td>${total.made}</td><td>${total.missed}</td><td>${total.substitutions}</td>
+                        </tr>`;
+                    }).join('')}
+                </tbody>
+                <tfoot>
+                    <tr><th scope="row">Game Total</th>
+                        <td><strong>${combined.made}</strong></td>
+                        <td><strong>${combined.missed}</strong></td>
+                        <td><strong>${combined.substitutions}</strong></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
     `;
 
     enhanceTables(container);
