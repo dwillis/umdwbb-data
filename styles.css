@@ -447,8 +447,11 @@ tbody tr:hover {
     background: var(--maryland-light-gold);
 }
 
-tbody td {
+tbody td,
+tfoot th,
+tfoot td {
     padding: 0.75rem;
+    text-align: left;
 }
 
 .player-name-cell {
@@ -661,7 +664,9 @@ footer {
     }
 
     thead th,
-    tbody td {
+    tbody td,
+    tfoot th,
+    tfoot td {
         padding: 0.5rem;
     }
 
@@ -721,7 +726,9 @@ footer {
     }
 
     thead th,
-    tbody td {
+    tbody td,
+    tfoot th,
+    tfoot td {
         padding: 0.4rem 0.2rem;
     }
 
