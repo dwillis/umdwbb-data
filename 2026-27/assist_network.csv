@@ -1,10 +1,11 @@
 assister,scorer,assists,total_points,avg_points_per_assist,threes,twos,layups,jumpers,dunks
 Bri McDaniel,Addi Mack,9,24,2.67,6,3,3,0,0
+Addi Mack,Rainey Welson,6,16,2.67,4,2,2,0,0
 Oluchi Okananwa,Addi Mack,5,13,2.6,3,2,2,0,0
 Addi Mack,Bri McDaniel,5,14,2.8,4,1,1,0,0
 Addi Mack,Oluchi Okananwa,5,12,2.4,2,3,1,2,0
-Addi Mack,Rainey Welson,5,14,2.8,4,1,1,0,0
 Addi Mack,Nunu Agara,5,10,2.0,0,5,4,1,0
+Bri McDaniel,Nunu Agara,4,8,2.0,0,4,3,1,0
 Lea Bartelme,Marya Boiko,4,8,2.0,0,4,1,3,0
 Trinity Jones,Oluchi Okananwa,3,6,2.0,0,3,3,0,0
 Bri McDaniel,Oluchi Okananwa,3,6,2.0,0,3,2,1,0
@@ -19,7 +20,7 @@ Addi Mack,Trinity Jones,2,6,3.0,2,0,0,0,0
 Lea Bartelme,Trinity Jones,2,4,2.0,0,2,1,1,0
 Marya Boiko,Addi Mack,2,5,2.5,1,1,1,0,0
 Lea Bartelme,Addi Mack,2,4,2.0,0,2,2,0,0
-Bri McDaniel,Nunu Agara,2,4,2.0,0,2,1,1,0
+Bri McDaniel,Rainey Welson,2,6,3.0,2,0,0,0,0
 Nunu Agara,Chloe Sotell,2,6,3.0,2,0,0,0,0
 Chloe Sotell,Nunu Agara,2,4,2.0,0,2,0,2,0
 Oluchi Okananwa,Nunu Agara,2,4,2.0,0,2,2,0,0
@@ -36,7 +37,6 @@ Bri McDaniel,Marya Boiko,1,2,2.0,0,1,1,0,0
 Trinity Jones,Bri McDaniel,1,2,2.0,0,1,1,0,0
 Mimi Thiero,Rainey Welson,1,3,3.0,1,0,0,0,0
 Lea Bartelme,Oluchi Okananwa,1,3,3.0,1,0,0,0,0
-Bri McDaniel,Rainey Welson,1,3,3.0,1,0,0,0,0
 Bri McDaniel,Lea Bartelme,1,2,2.0,0,1,1,0,0
 Rainey Welson,Oluchi Okananwa,1,3,3.0,1,0,0,0,0
 Oluchi Okananwa,Rainey Welson,1,3,3.0,1,0,0,0,0
@@ -61,3 +61,7 @@ Nunu Agara,Trinity Jones,1,2,2.0,0,1,1,0,0
 Jordyn Jackson,Chloe Sotell,1,3,3.0,1,0,0,0,0
 Chloe Sotell,Mimi Thiero,1,2,2.0,0,1,1,0,0
 Addi Mack,Chloe Sotell,1,3,3.0,1,0,0,0,0
+Rainey Welson,Lea Bartelme,1,3,3.0,1,0,0,0,0
+Oluchi Okananwa,Trinity Jones,1,2,2.0,0,1,1,0,0
+Nunu Agara,Bri McDaniel,1,2,2.0,0,1,1,0,0
+Lea Bartelme,Bri McDaniel,1,3,3.0,1,0,0,0,0
