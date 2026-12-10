@@ -116,7 +116,10 @@ assists, steals, blocks and fouls; true shooting; 3PA and FT rates; usage;
 assist/turnover; share of team minutes; start rate; on/off net at half
 weight). Each is a z-score against all qualifying Maryland player-seasons;
 similarity is weighted Euclidean distance mapped to 0-100, scaled so the
-median nearest match scores 80. Weights are in `FEATURES`. Limits: no
+median nearest match scores 80. Shared strengths count for more: gaps on the
+below-average side are halved (`BELOW_AVG_WEIGHT`), and the distance is
+divided by 1 + 0.25 × the sum of squared shared above-average z-scores
+(`STRENGTH_BONUS`). Weights are in `FEATURES`. Limits: no
 height, class year or reliable position in the feed, so "year" is the
 player's season count in this dataset; players already on the 2014-15
 roster have an unknown start year and are left out of the typical-range

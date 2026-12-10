@@ -9,7 +9,11 @@ Each player-season with at least MIN_MINUTES minutes gets a profile of
 rate and style features (per-40 rates, shooting mix, role). Each feature is
 turned into a z-score against every qualifying player-season in the dataset,
 so profiles compare players across all seasons. Similarity is a weighted
-Euclidean distance on those z-scores, mapped to 0-100.
+Euclidean distance on those z-scores, mapped to 0-100. Below-average
+z-scores are shrunk (BELOW_AVG_WEIGHT) before comparing, so shared strengths
+drive the match more than shared weaknesses, and shared strengths are
+credited directly (STRENGTH_BONUS), raising the score for players who
+excel at the same things.
 
 Limits: there is no class year, height or reliable position in the feed, so
 "year" means year at Maryland as seen in this dataset. Players already on the
@@ -45,6 +49,17 @@ FEATURES = [
     ('on_off', 'On/off net', 0.5),
 ]
 FEATURE_KEYS = [f[0] for f in FEATURES]
+
+# Below-average z-scores are multiplied by this before comparing, so two
+# players who are both strong at something look more alike than two who are
+# both weak at it. 1.0 = symmetric; lower = more emphasis on strengths.
+BELOW_AVG_WEIGHT = 0.5
+# How much shared strengths pull two players together: the squared distance
+# is divided by 1 + STRENGTH_BONUS * sum(min(z_a, z_b)^2) over stats where
+# both are above average. 0 = no credit.
+STRENGTH_BONUS = 0.25
+# z-score above which a stat counts as a strength in the "alike" tags.
+SHARED_STRENGTH = 0.25
 WEIGHTS = {f[0]: f[2] for f in FEATURES}
 
 # Stats tracked for progression (key, label, kind).
@@ -120,14 +135,38 @@ def _mean_sd(values):
     return mean, sd
 
 
+def _emphasize(v):
+    """Shrink the below-average side of a z-score so that matching strengths
+    (stats above the Maryland average) count more than matching weaknesses."""
+    return v if v > 0 else v * BELOW_AVG_WEIGHT
+
+
+def _gap(za, zb, k):
+    return abs(_emphasize(za[k]) - _emphasize(zb[k]))
+
+
+def _shared_strength(za, zb):
+    """Weighted overlap of stats where both players are above average:
+    for each, the smaller of the two z-scores, squared."""
+    return sum(WEIGHTS[k] * max(0.0, min(za[k], zb[k])) ** 2 for k in FEATURE_KEYS)
+
+
 def _distance(za, zb):
-    return math.sqrt(sum(WEIGHTS[k] * (za[k] - zb[k]) ** 2 for k in FEATURE_KEYS))
+    """Distance after crediting shared strengths. Two players who are both
+    well above average at the same things come out closer than their raw
+    gaps alone would put them."""
+    d2 = sum(WEIGHTS[k] * _gap(za, zb, k) ** 2 for k in FEATURE_KEYS)
+    return math.sqrt(d2 / (1 + STRENGTH_BONUS * _shared_strength(za, zb)))
 
 
 def _explain(za, zb):
-    """Features most alike and most different, by z-score gap."""
-    gaps = sorted(FEATURE_KEYS, key=lambda k: abs(za[k] - zb[k]))
-    return gaps[:3], [k for k in gaps[::-1][:2] if abs(za[k] - zb[k]) >= 1.0]
+    """Features most alike (shared strengths first) and most different."""
+    by_gap = sorted(FEATURE_KEYS, key=lambda k: _gap(za, zb, k))
+    shared = [k for k in by_gap
+              if za[k] > SHARED_STRENGTH and zb[k] > SHARED_STRENGTH and _gap(za, zb, k) < 0.75]
+    alike = (shared + [k for k in by_gap if k not in shared])[:3]
+    differ = [k for k in by_gap[::-1][:2] if _gap(za, zb, k) >= 1.0]
+    return alike, differ
 
 
 def _score(d, k):
