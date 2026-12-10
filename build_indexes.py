@@ -7,6 +7,7 @@ officials, and records pages. Outputs to the repo-root data/ directory:
   data/opponents_index.csv    - every Maryland game keyed by opponent
   data/officials_summary.csv  - per-official game counts and foul tendencies
   data/records.json           - precomputed records & milestones
+  data/player_similarity.json - player comps and progression (player_similarity.py)
 
 Player identity: the feed's PersonId is always empty, so identity is a slug
 of the full name from play-by-play data, joined to the abbreviated box-score
@@ -18,11 +19,13 @@ import argparse
 import csv
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
 import pbp_common
+import player_similarity
+import season_utils
 
 TEAM = 'Maryland'
 
@@ -77,29 +80,58 @@ def made_attempted(value):
         return 0, 0
 
 
+def _name_key(value):
+    """Uppercase letters only, for comparing surnames across sources."""
+    return re.sub(r'[^A-Z]', '', (value or '').upper())
+
+
 def full_name_maps(season):
-    """Per-season {(team_name, number:int): full_name} from game JSONs."""
-    mapping = {}
+    """Per-season full-name candidates from game JSONs.
+
+    Returns {(team_name, number:int): Counter({(full_name, surname_key): n})}.
+    Counts every sighting rather than keeping the first one, because a play's
+    InvolvedPlayers can include the other team's players under the acting
+    team's key.
+    """
+    mapping = defaultdict(Counter)
     for json_path in pbp_common.season_json_files(season):
         data, _ = pbp_common.load_game(json_path)
         if not data:
             continue
         names = pbp_common.team_names(data)
         for play in data['Plays']:
-            player = play.get('Player')
             team_key = play.get('Team')
-            if not player or team_key not in names:
+            if team_key not in names:
                 continue
-            number = pbp_common.player_number(player)
-            full = pbp_common.player_full_name(player)
-            if number is not None and full:
-                mapping.setdefault((names[team_key], number), full)
-            for involved in play.get('InvolvedPlayers') or []:
-                number = pbp_common.player_number(involved)
-                full = pbp_common.player_full_name(involved)
+            for person in [play.get('Player')] + list(play.get('InvolvedPlayers') or []):
+                number = pbp_common.player_number(person)
+                full = pbp_common.player_full_name(person)
                 if number is not None and full:
-                    mapping.setdefault((names[team_key], number), full)
+                    surname = _name_key(person.get('LastName'))
+                    mapping[(names[team_key], number)][(full, surname)] += 1
     return mapping
+
+
+def resolve_full_name(mapping, team, box_name, number):
+    """Full name for a box-score name like 'D. MILLER', checked by surname.
+
+    Prefers a candidate with the same uniform number; falls back to any
+    candidate on the team with a matching surname, then to the box name.
+    """
+    box_surname = _name_key(box_name.split('.', 1)[-1])
+
+    def best(counter):
+        matches = [(n, full) for (full, surname), n in counter.items() if surname == box_surname]
+        return max(matches)[1] if matches else None
+
+    found = best(mapping.get((team, number), Counter()))
+    if found:
+        return found
+    team_wide = Counter()
+    for (t, _), counter in mapping.items():
+        if t == team:
+            team_wide.update(counter)
+    return best(team_wide) or box_name.title()
 
 
 def maryland_games(season):
@@ -141,16 +173,40 @@ def build_players(seasons):
     index = {}
     career_rows = []
 
+    # Resolve every (season, box name, number) to a full name first, so a
+    # player who switched numbers for a game, or whose name only appears in
+    # another season's play-by-play, ends up as one player-season.
+    resolved = {}
+    box_to_full = defaultdict(Counter)
+    season_rows = {}
     for season in seasons:
         names_map = full_name_maps(season)
-        stats_by_player = defaultdict(list)
+        rows_by_box = defaultdict(list)
         for row in read_csv(Path(season) / 'player_stats.csv'):
             if row.get('team') != TEAM:
                 continue
-            stats_by_player[(row['name'], pbp_common.to_int(row.get('number'), -1))].append(row)
+            rows_by_box[(row['name'], pbp_common.to_int(row.get('number'), -1))].append(row)
+        for (box_name, number), rows in rows_by_box.items():
+            full_name = resolve_full_name(names_map, TEAM, box_name, number)
+            resolved[(season, box_name, number)] = full_name
+            if full_name != box_name.title():
+                box_to_full[box_name][full_name] += len(rows)
+        season_rows[season] = rows_by_box
 
-        for (box_name, number), rows in stats_by_player.items():
-            full_name = names_map.get((TEAM, number), box_name.title())
+    for season in seasons:
+        stats_by_player = defaultdict(list)
+        box_info = {}
+        for (box_name, number), rows in season_rows[season].items():
+            full_name = resolved[(season, box_name, number)]
+            if full_name == box_name.title() and box_to_full[box_name]:
+                full_name = box_to_full[box_name].most_common(1)[0][0]
+            stats_by_player[full_name].extend(rows)
+            # Keep the box name/number from the group with the most games.
+            if full_name not in box_info or len(rows) > box_info[full_name][2]:
+                box_info[full_name] = (box_name, number, len(rows))
+
+        for full_name, rows in stats_by_player.items():
+            box_name, number, _ = box_info[full_name]
             player_id = slugify(full_name)
 
             totals = defaultdict(int)
@@ -294,7 +350,7 @@ def build_records(all_games, career_rows, seasons):
             performances.append({
                 'season': season,
                 'file_id': norm_file_id(row.get('file_id', '')),
-                'player': names_map.get((TEAM, number), row['name'].title()),
+                'player': resolve_full_name(names_map, TEAM, row['name'], number),
                 'points': pbp_common.to_int(row.get('points')),
                 'rebounds': pbp_common.to_int(row.get('rebounds')),
                 'assists': pbp_common.to_int(row.get('assists')),
@@ -436,6 +492,12 @@ def main():
     write_csv(out / 'career_stats.csv', CAREER_COLUMNS, career_rows)
     write_csv(out / 'opponents_index.csv', OPPONENT_COLUMNS, build_opponents(all_games))
     write_csv(out / 'officials_summary.csv', OFFICIALS_COLUMNS, build_officials(all_games, seasons))
+
+    similarity = player_similarity.build(career_rows, seasons, slugify,
+                                         current_season=season_utils.current_season())
+    with open(out / 'player_similarity.json', 'w') as f:
+        json.dump(similarity, f)
+    print(f"Wrote similarity for {len(similarity['careers'])} players to {out / 'player_similarity.json'}")
 
     records = build_records(all_games, career_rows, seasons)
     with open(out / 'records.json', 'w') as f:

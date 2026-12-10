@@ -319,5 +319,130 @@ const Charts = (() => {
             `<polyline points="${pts}" fill="none" stroke="${RED}" stroke-width="2"/></svg>`;
     }
 
-    return { wormChart, rotationChart, foulTimeline, comparisonBars, sparkline, gameShape };
+    // --- Progression panel (one stat, x = year at Maryland) ---------------
+    // points: [{year, season, value, inProgress}]
+    // band: {year: [p25, median, p75]} or null (typical Maryland range)
+    function progressionChart(container, { label, points, band, format, zeroBase = true }) {
+        const W = 260, H = 150, L = 34, R = 24, T = 26, B = 30;
+        const fmt = format || (v => v.toFixed(1));
+        const svg = svgRoot(container, W, H);
+        container.style.position = 'relative';
+        const years = points.map(p => p.year);
+        const bandYears = band ? Object.keys(band).map(Number) : [];
+        const minYear = Math.min(...years), maxYear = Math.max(...years, minYear + 1);
+        const vals = points.map(p => p.value);
+        bandYears.filter(y => y >= minYear && y <= maxYear)
+            .forEach(y => vals.push(band[y][0], band[y][2]));
+        let lo = zeroBase ? Math.min(0, ...vals) : Math.min(...vals), hi = Math.max(...vals);
+        if (!zeroBase) lo = Math.floor(lo - (hi - lo) * 0.15 - 1);
+        hi = hi + (hi - lo) * 0.1 || 1;
+        const x = y => L + (y - minYear) / (maxYear - minYear) * (W - L - R);
+        const yv = v => H - B - (v - lo) / (hi - lo) * (H - T - B);
+
+        el('text', { x: 0, y: 14, 'font-size': 13, 'font-weight': 700, fill: '#222' }, svg).textContent = label;
+
+        // Recessive grid: baseline + top tick
+        [lo, (lo + hi) / 2, hi].forEach(v => {
+            el('line', { x1: L, x2: W - R, y1: yv(v), y2: yv(v), stroke: v === lo ? '#bbb' : '#eee' }, svg);
+            el('text', { x: L - 5, y: yv(v) + 4, 'text-anchor': 'end', 'font-size': 10, fill: '#777' }, svg)
+                .textContent = fmt(v);
+        });
+
+        // Typical range band (25th-75th percentile) and median
+        const inRange = bandYears.filter(y => y >= minYear && y <= maxYear).sort((a, b) => a - b);
+        if (inRange.length >= 2) {
+            const top = inRange.map(y => `${x(y)},${yv(band[y][2])}`);
+            const bottom = inRange.slice().reverse().map(y => `${x(y)},${yv(band[y][0])}`);
+            el('polygon', { points: top.concat(bottom).join(' '), fill: '#9a9a9a', 'fill-opacity': 0.18 }, svg);
+            el('polyline', { points: inRange.map(y => `${x(y)},${yv(band[y][1])}`).join(' '),
+                fill: 'none', stroke: '#8a8a8a', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, svg);
+        }
+
+        // Player line; gaps between non-consecutive years are left open
+        const sorted = points.slice().sort((a, b) => a.year - b.year);
+        let run = [];
+        const flush = () => {
+            if (run.length > 1) el('polyline', { points: run.map(p => `${x(p.year)},${yv(p.value)}`).join(' '),
+                fill: 'none', stroke: RED, 'stroke-width': 2 }, svg);
+            run = [];
+        };
+        sorted.forEach((p, i) => {
+            if (i && p.year !== sorted[i - 1].year + 1) flush();
+            run.push(p);
+        });
+        flush();
+
+        const tooltip = document.createElement('div');
+        tooltip.className = 'chart-tooltip';
+        tooltip.style.display = 'none';
+        container.appendChild(tooltip);
+
+        sorted.forEach(p => {
+            el('circle', { cx: x(p.year), cy: yv(p.value), r: 4.5, fill: p.inProgress ? '#fff' : RED,
+                stroke: p.inProgress ? RED : '#fff', 'stroke-width': 2 }, svg);
+            const hit = el('circle', { cx: x(p.year), cy: yv(p.value), r: 14, fill: 'transparent', style: 'cursor:default' }, svg);
+            hit.addEventListener('mouseenter', () => {
+                const b = band && band[p.year];
+                tooltip.innerHTML = `<strong>${p.season}</strong> · year ${p.year}${p.inProgress ? ' (in progress)' : ''}<br>` +
+                    `${escapeHtml(label)}: <strong>${fmt(p.value)}</strong>` +
+                    (b ? `<br>Typical year ${p.year}: ${fmt(b[0])}–${fmt(b[2])} (median ${fmt(b[1])})` : '');
+                tooltip.style.display = 'block';
+                const left = x(p.year) / W * 100;
+                tooltip.style.left = `${Math.min(Math.max(left - 20, 0), 45)}%`;
+                tooltip.style.top = '24px';
+            });
+            hit.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+        });
+
+        // X labels: year number with season below
+        for (let y = minYear; y <= maxYear; y++) {
+            const p = sorted.find(q => q.year === y);
+            el('text', { x: x(y), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: '#555' }, svg)
+                .textContent = `Yr ${y}`;
+            if (p) el('text', { x: x(y), y: H - B + 26, 'text-anchor': 'middle', 'font-size': 9, fill: '#888' }, svg)
+                .textContent = p.season;
+        }
+    }
+
+    // --- Similarity profile: diverging bars of z-scores -------------------
+    // rows: [{label, z, compZ?}]; bars = player, ticks = selected comp
+    function profileBars(container, rows, compName) {
+        const rowH = 22, L = 122, R = 12, T = compName ? 26 : 8, W = 430;
+        const H = T + rows.length * rowH + 24;
+        const svg = svgRoot(container, W, H);
+        const lim = Math.max(2, ...rows.map(r => Math.abs(r.z)), ...rows.map(r => Math.abs(r.compZ || 0)));
+        const x = v => L + (v + lim) / (2 * lim) * (W - L - R);
+
+        if (compName) {
+            el('rect', { x: L, y: 6, width: 14, height: 10, rx: 2, fill: RED }, svg);
+            el('text', { x: L + 20, y: 15, 'font-size': 11, fill: '#333' }, svg).textContent = 'This player';
+            el('line', { x1: L + 96, x2: L + 96, y1: 4, y2: 18, stroke: DARK, 'stroke-width': 3 }, svg);
+            el('text', { x: L + 104, y: 15, 'font-size': 11, fill: '#333' }, svg).textContent = compName;
+        }
+
+        [-2, -1, 0, 1, 2].forEach(v => {
+            el('line', { x1: x(v), x2: x(v), y1: T, y2: T + rows.length * rowH,
+                stroke: v === 0 ? '#999' : '#eee' }, svg);
+        });
+        el('text', { x: x(-lim) , y: H - 6, 'font-size': 10, fill: '#777' }, svg).textContent = '← below Maryland average';
+        el('text', { x: x(lim), y: H - 6, 'text-anchor': 'end', 'font-size': 10, fill: '#777' }, svg).textContent = 'above →';
+
+        rows.forEach((r, i) => {
+            const yTop = T + i * rowH;
+            el('text', { x: L - 8, y: yTop + rowH / 2 + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#333' }, svg)
+                .textContent = r.label;
+            const x0 = x(0), x1 = x(r.z);
+            const bar = el('rect', { x: Math.min(x0, x1), y: yTop + 5, width: Math.max(Math.abs(x1 - x0), 1),
+                height: rowH - 10, rx: 3, fill: RED }, svg);
+            el('title', {}, bar).textContent = `${r.label}: ${r.z >= 0 ? '+' : ''}${r.z.toFixed(2)} SD vs Maryland average` +
+                (r.compZ != null && compName ? `\n${compName}: ${r.compZ >= 0 ? '+' : ''}${r.compZ.toFixed(2)} SD` : '');
+            if (r.compZ != null && compName) {
+                el('line', { x1: x(r.compZ), x2: x(r.compZ), y1: yTop + 2, y2: yTop + rowH - 2,
+                    stroke: DARK, 'stroke-width': 3, 'stroke-linecap': 'round' }, svg);
+            }
+        });
+    }
+
+    return { wormChart, rotationChart, foulTimeline, comparisonBars, sparkline, gameShape,
+             progressionChart, profileBars };
 })();

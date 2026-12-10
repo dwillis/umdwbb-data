@@ -1296,3 +1296,134 @@ footer {
 }
 
 .series-season { color: #888; font-size: 0.85rem; }
+
+/* Player similarity & progression (players.html) */
+.sim-controls {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    font-size: 0.9rem;
+}
+
+.sim-controls select {
+    margin-left: 0.4rem;
+}
+
+.sim-layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.3fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.sim-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.5rem;
+}
+
+.sim-item {
+    border: 1px solid #e5e5e5;
+    border-radius: 6px;
+    padding: 0.5rem 0.7rem;
+    margin-bottom: 0.5rem;
+    cursor: pointer;
+}
+
+.sim-item.selected {
+    border-color: var(--maryland-red);
+    box-shadow: inset 3px 0 0 var(--maryland-red);
+}
+
+.sim-item:focus-visible {
+    outline: 2px solid var(--maryland-gold);
+}
+
+.sim-head {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+}
+
+.sim-season {
+    color: #777;
+    font-size: 0.85rem;
+}
+
+.sim-score {
+    margin-left: auto;
+    font-weight: 700;
+    color: #222;
+}
+
+.sim-bar {
+    height: 6px;
+    background: #f0f0f0;
+    border-radius: 3px;
+    margin: 0.35rem 0;
+}
+
+.sim-bar > div {
+    height: 100%;
+    background: var(--maryland-red);
+    border-radius: 3px;
+}
+
+.sim-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.sim-tag {
+    font-size: 0.75rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+    color: #444;
+    white-space: nowrap;
+}
+
+.sim-tag.alike {
+    background: var(--maryland-light-gold);
+    border-color: var(--maryland-gold);
+}
+
+.sim-tag.differ {
+    background: #fff;
+    border-style: dashed;
+}
+
+.sim-note {
+    background: #f7f7f7;
+    border-left: 3px solid #999;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.85rem;
+}
+
+.prog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 0.75rem;
+}
+
+.prog-cell {
+    margin-bottom: 0;
+}
+
+.delta {
+    color: #666;
+    font-size: 0.85em;
+}
+
+.delta.vs {
+    color: #888;
+}
+
+@media (max-width: 760px) {
+    .sim-layout {
+        grid-template-columns: 1fr;
+    }
+}
