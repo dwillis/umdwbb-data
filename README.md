@@ -79,7 +79,14 @@ To use locally:
 
 **Cross-season pages**:
 
-- `players.html` — career pages for every Maryland player in the dataset
+- `players.html` — career pages for every Maryland player in the dataset, with:
+  - **Most Similar Terps** — the five closest statistical comps for a whole
+    career or a single season (optionally only players in the same year at
+    Maryland), with the stats that match and differ, and a profile chart
+  - **Progression** — small multiples by year at Maryland against the typical
+    Maryland range for that year, plus year-over-year changes compared with
+    the program's average change at that step
+  - **Biggest Single-Season Leaps** on the directory page
 - `opponents.html` — all-time head-to-head records with full series logs
 - `records.html` — single-game, career, and team records & milestones
 - `officials.html` — officiating crew tendencies (descriptive only)
@@ -101,6 +108,19 @@ game/period context) → `enrich_pbp.py` (fouls, free throw trips, runs,
 streaks, heat checks) → `lineup_engine.py` (stints, lineups, on/off,
 validation) → assist chain → season totals → `build_indexes.py` (cross-season
 files in `data/`).
+
+Player similarity (`player_similarity.py`, run by `build_indexes.py` and
+written to `data/player_similarity.json`): every player-season with 150+
+minutes gets 15 rate and style features (per-40 scoring, rebounding,
+assists, steals, blocks and fouls; true shooting; 3PA and FT rates; usage;
+assist/turnover; share of team minutes; start rate; on/off net at half
+weight). Each is a z-score against all qualifying Maryland player-seasons;
+similarity is weighted Euclidean distance mapped to 0-100, scaled so the
+median nearest match scores 80. Weights are in `FEATURES`. Limits: no
+height, class year or reliable position in the feed, so "year" is the
+player's season count in this dataset; players already on the 2014-15
+roster have an unknown start year and are left out of the typical-range
+baselines; z-scores pool all seasons and ignore era and pace.
 
 Known data limits: the feed has no shot coordinates (no shot charts), no
 shooting/offensive foul typing, and no 1-and-1 marker (free throw trips are
