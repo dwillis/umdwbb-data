@@ -173,7 +173,8 @@ function renderSimilarity(container, sim, playerId) {
         <h3 style="margin-top:1.5rem;">Most Similar Terps</h3>
         <p class="section-note">Statistical profile compared with every Maryland player-season since 2014-15
         (${sim.method.qualifying_seasons} seasons with ${sim.method.min_minutes}+ minutes). Based on per-40 rates,
-        shooting mix and role, not height or position. 100 = identical profile; about 80 is a typical close match.</p>
+        shooting mix and role, not height or position. Shared strengths (stats where both players are above the
+        Maryland average) count for more than shared weaknesses. 100 = identical profile; about 80 is a typical close match.</p>
         <div class="sim-controls">
             <label>Compare <select id="sim-scope">${options.join('')}</select></label>
             <label id="sim-sameyear-wrap" style="display:none;"><input type="checkbox" id="sim-sameyear">
@@ -226,7 +227,7 @@ function renderSimilarity(container, sim, playerId) {
                     <div class="sim-tags">${c.alike.map(k => tag(k, 'alike')).join('')}${c.differ.map(k => tag(k, 'differ')).join('')}</div>
                 </li>`).join('')}
             </ol>
-            <p class="section-note"><span class="sim-tag alike">alike</span> closest stats ·
+            <p class="section-note"><span class="sim-tag alike">alike</span> shared strengths first, then closest stats ·
             <span class="sim-tag differ">differs</span> biggest gaps</p>`;
 
         const comp = comps[selectedComp];
